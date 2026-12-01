@@ -352,3 +352,8 @@ details.more ul { margin: 0.5rem 0 0; padding-left: 1.1rem; color: var(--muted);
 .timeline .tag-advanced { border-color: #7a5cc8; color: #7a5cc8; }
 .timeline > li.ch-experimental::before { border-color: #c98a1b; }
 .timeline > li.ch-advanced::before { border-color: #7a5cc8; }
+
+.archive-badge { display: inline-block; margin: 0 0 1rem; padding: 0.15rem 0.7rem; border: 1px solid var(--muted); border-radius: 999px; color: var(--muted); font-family: var(--display); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; font-size: 0.85rem; }
+.archive-text { max-width: var(--measure); margin-top: 1.5rem; }
+.archive-text p { margin: 0 0 0.9rem; }
+.hero-note .sha { word-break: break-all; font-size: 0.8rem; }

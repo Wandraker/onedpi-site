@@ -441,7 +441,109 @@ def channel_manifest(*names):
     return update_manifest(best, best_name)
 
 
+# The project is archived: the site is one page plus the update files old installs still read.
+ARCHIVED = True
+
+
+def archive_shell(body: str, root: str) -> str:
+    desc = "OneDPI в архиве: проект закрыт и больше не обновляется."
+    return f"""<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OneDPI · архив</title>
+  <meta name="description" content="{esc(desc)}">
+  <meta name="theme-color" content="#17133A">
+  <meta property="og:title" content="OneDPI · архив">
+  <meta property="og:description" content="{esc(desc)}">
+  <meta property="og:image" content="{SITE}assets/og.png">
+  <link rel="icon" href="{root}assets/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="{FONTS}">
+  <link rel="stylesheet" href="{root}assets/site.css">
+  <script>try{{var t=localStorage.getItem("onedpi-theme");if(t)document.documentElement.dataset.theme=t}}catch(e){{}}</script>
+</head>
+<body>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="{root}"><img src="{root}assets/icon.svg" alt="" width="32" height="32">OneDPI</a>
+  </div>
+</header>
+
+<main id="main">
+{body}
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div>
+      <h3>OneDPI</h3>
+      <p>© 2026 Wandraker (Onelsey). Все права защищены. Тексты, дизайн, логотип и скриншоты нельзя копировать без разрешения.</p>
+      <p>Независимый проект. Не связан с командой ByeByeDPI.</p>
+    </div>
+    <div>
+      <h3>Внутри работали</h3>
+      <p><a href="https://github.com/hufrea/byedpi">ByeDPI</a> от hufrea, MIT.</p>
+      <p><a href="https://github.com/heiher/hev-socks5-tunnel">hev-socks5-tunnel</a> от heiher, MIT.</p>
+      <p>WireGuard для Android, Apache 2.0.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
+"""
+
+
+def archive_gone(root: str) -> str:
+    return f"""<section class="section notfound">
+  <div class="wrap">
+    <h1>Этой страницы больше нет</h1>
+    <p class="lede">OneDPI в архиве: от сайта осталась одна страница.</p>
+    <ul class="notfound-links">
+      <li><a class="button" href="{root}">На главную</a></li>
+    </ul>
+  </div>
+</section>"""
+
+
+def fill_home(text: str, versions) -> str:
+    text = text.replace("{{byevpn}}", BYEVPN).replace("{{byevpn_bot}}", BYEVPN_BOT).replace("{{root}}", "")
+    if versions is not None:
+        text = text.replace("{{versions_latest}}", versions_latest(versions, ""))
+    return (text.replace("{{apk}}", APK).replace("{{apk_version}}", RELEASE["version"])
+            .replace("{{apk_size}}", RELEASE["size"]).replace("{{apk_sha}}", RELEASE["sha256"])
+            .replace("{{release_page}}", f'{REPO}/releases/tag/{RELEASE["tag"]}'))
+
+
+def write_updates():
+    (DIST / "update.json").write_text(json.dumps(update_manifest(), ensure_ascii=False, indent=2), encoding="utf-8")
+    (DIST / "update-experimental.json").write_text(json.dumps(channel_manifest("experimental"), ensure_ascii=False, indent=2), encoding="utf-8")
+    (DIST / "update-advanced.json").write_text(json.dumps(channel_manifest("advanced", "experimental"), ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def build_archive():
+    if DIST.exists():
+        shutil.rmtree(DIST)
+    DIST.mkdir()
+    (DIST / "assets").mkdir()
+    for name in ("site.css", "icon.svg", "og.png"):
+        shutil.copy(ROOT / "assets" / name, DIST / "assets" / name)
+    home = fill_home((SRC / "pages" / "archive.html").read_text(encoding="utf-8"), None)
+    (DIST / "index.html").write_text(archive_shell(home, ""), encoding="utf-8")
+    # Every old address (wiki, versions, help) lands here. Absolute links: it is served at any depth.
+    (DIST / "404.html").write_text(archive_shell(archive_gone(SITE_ROOT), SITE_ROOT), encoding="utf-8")
+    shutil.copy(ROOT / "LICENSE", DIST / "LICENSE")
+    write_updates()
+    (DIST / ".nojekyll").write_text("", encoding="utf-8")
+    print(f"built the archive page -> {DIST}")
+
+
 def main():
+    if ARCHIVED:
+        build_archive()
+        return
     if DIST.exists():
         shutil.rmtree(DIST)
     (DIST / "wiki").mkdir(parents=True)
@@ -449,11 +551,7 @@ def main():
 
     versions = json.loads((SRC / "versions.json").read_text(encoding="utf-8"))
 
-    home = (SRC / "pages" / "index.html").read_text(encoding="utf-8")
-    home = home.replace("{{byevpn}}", BYEVPN).replace("{{byevpn_bot}}", BYEVPN_BOT).replace("{{versions_latest}}", versions_latest(versions, "")).replace("{{root}}", "")
-    home = (home.replace("{{apk}}", APK).replace("{{apk_version}}", RELEASE["version"])
-            .replace("{{apk_size}}", RELEASE["size"]).replace("{{apk_sha}}", RELEASE["sha256"])
-            .replace("{{release_page}}", f'{REPO}/releases/tag/{RELEASE["tag"]}'))
+    home = fill_home((SRC / "pages" / "index.html").read_text(encoding="utf-8"), versions)
     (DIST / "index.html").write_text(page(home, "OneDPI",
         "OneDPI — Android-приложение, которое обходит DPI-блокировки прямо на телефоне. Без сервера, без аккаунта, одной кнопкой.",
         "", "index"), encoding="utf-8")
@@ -481,9 +579,7 @@ def main():
     (DIST / "help.html").write_text(page(moved_page("wiki/", "Вики"), "Страница переехала",
         "Справка OneDPI теперь в вики.", "", "moved"), encoding="utf-8")
     shutil.copy(ROOT / "LICENSE", DIST / "LICENSE")
-    (DIST / "update.json").write_text(json.dumps(update_manifest(), ensure_ascii=False, indent=2), encoding="utf-8")
-    (DIST / "update-experimental.json").write_text(json.dumps(channel_manifest("experimental"), ensure_ascii=False, indent=2), encoding="utf-8")
-    (DIST / "update-advanced.json").write_text(json.dumps(channel_manifest("advanced", "experimental"), ensure_ascii=False, indent=2), encoding="utf-8")
+    write_updates()
     (DIST / ".nojekyll").write_text("", encoding="utf-8")
     print(f"built {len(order)} wiki pages, {len(versions)} versions -> {DIST}")
 
